@@ -732,27 +732,21 @@
                 <?php
                     $hoy = date('d/m/Y');
                     $cobrado_hoy    = array_sum(array_map(fn($p) => $p['monto'], array_filter($pagos, fn($p) => $p['fecha'] === $hoy)));
-                    // Bug 1 fix: sumar saldo_pendiente real desde $pagos (incluye subquery en Pago::obtenerTodos)
-                    // Agrupar por id_cotizacion y tomar el saldo_pendiente más reciente de cada una
-                    $saldosPorCot = [];
+                    // Bug 1 fix: calcular saldo real = total - suma de pagos por cotización
+                    // Agrupar pagos por id_cotizacion y sumar montos
+                    $pagadoPorCot = [];
                     foreach ($pagos as $p) {
                         $idCot = $p['id_cotizacion'];
-                        if (!isset($saldosPorCot[$idCot])) {
-                            $saldosPorCot[$idCot] = (float)($p['saldo_pendiente'] ?? 0);
-                        }
+                        $pagadoPorCot[$idCot] = ($pagadoPorCot[$idCot] ?? 0) + (float)$p['monto'];
                     }
-                    // También incluir cotizaciones sin pagos aún (saldo = total)
+                    // Sumar saldo real de cada cotización pendiente/aprobada
+                    $pendiente_cobro = 0;
                     foreach ($cotizaciones as $c) {
-                        if (in_array($c['estado'], ['pendiente', 'aprobada'], true) && !isset($saldosPorCot[$c['id_cotizacion']])) {
-                            $saldosPorCot[$c['id_cotizacion']] = (float)$c['total'];
+                        if (in_array($c['estado'], ['pendiente', 'aprobada'], true)) {
+                            $pagado = $pagadoPorCot[$c['id_cotizacion']] ?? 0;
+                            $pendiente_cobro += max(0, (float)$c['total'] - $pagado);
                         }
                     }
-                    // Filtrar solo cotizaciones pendientes/aprobadas y sumar sus saldos
-                    $estadosPendientes = array_column(
-                        array_filter($cotizaciones, fn($c) => in_array($c['estado'], ['pendiente', 'aprobada'], true)),
-                        null, 'id_cotizacion'
-                    );
-                    $pendiente_cobro = array_sum(array_intersect_key($saldosPorCot, $estadosPendientes));
                     $fmt = fn($n) => $n >= 1000000 ? '₡' . number_format($n/1000000, 1) . 'M' : ($n >= 1000 ? '₡' . number_format($n/1000, 0) . 'K' : '₡' . number_format($n, 0));
                 ?>
                 <div class="kpi-grid" style="margin-bottom:22px;">
@@ -1373,6 +1367,8 @@
         </div>
     </div>
 
+    <!-- BASE debe definirse antes de cualquier script externo que lo use -->
+    <script>const BASE = '<?= BASE_URL ?>';</script>
     <script src="<?= BASE_URL ?>/public/js/app.js?v=<?= @filemtime(ROOT_PATH . '/public/js/app.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/citas.js?v=<?= @filemtime(ROOT_PATH . '/public/js/citas.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/tratamientos.js?v=<?= @filemtime(ROOT_PATH . '/public/js/tratamientos.js') ?>"></script>
@@ -1383,7 +1379,6 @@
     <script src="<?= BASE_URL ?>/public/js/inventario.js?v=<?= @filemtime(ROOT_PATH . '/public/js/inventario.js') ?>"></script>
     <?php endif; ?>
     <script>
-        const BASE = '<?= BASE_URL ?>';
         let usuarioIdSeleccionado = null;
         let estadoActualSeleccionado = null;
 
