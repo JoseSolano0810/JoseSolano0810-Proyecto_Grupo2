@@ -818,6 +818,8 @@
                   <?php include ROOT_PATH . '/views/shared/reportes_pagina.php'; ?>
               <?php endif; ?>
 
+            <?php include ROOT_PATH . '/views/shared/asistente_reportes_pagina.php'; ?>
+
             <?php if ($rol === 'administrador'): ?>
             <div class="pagina" id="pagina-bitacora">
                 <div class="panel-titulo" style="margin-bottom:20px;">
@@ -864,6 +866,7 @@
     <?php if ($rol === 'administrador'): ?>
         <?php include ROOT_PATH . '/views/shared/inventario_modales.php'; ?>
     <?php endif; ?>
+    <?php include ROOT_PATH . '/views/shared/asistente_reportes_modales.php'; ?>
 
     <div class="modal-overlay" id="modal-nuevo-paciente">
         <div class="modal-caja">
@@ -1440,6 +1443,7 @@
     <script src="<?= BASE_URL ?>/public/js/reportes.js?v=<?= @filemtime(ROOT_PATH . '/public/js/reportes.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/inventario.js?v=<?= @filemtime(ROOT_PATH . '/public/js/inventario.js') ?>"></script>
     <?php endif; ?>
+    <script src="<?= BASE_URL ?>/public/js/asistente_reportes.js?v=<?= @filemtime(ROOT_PATH . '/public/js/asistente_reportes.js') ?>"></script>
     <script>
         let usuarioIdSeleccionado = null;
         let estadoActualSeleccionado = null;
