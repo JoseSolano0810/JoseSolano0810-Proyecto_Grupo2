@@ -460,22 +460,23 @@ async function asiSolConfirmarProgramar() {
     const boton = _ar('arp-btn');
     boton.disabled = true;
     try {
-        const creada = await arPost('citas.crear', datos);
-        if (!creada.ok) {
-            mostrarToast(creada.error || 'No se pudo agendar la cita.', 'peligro', 6000);
-            return;
-        }
-
-        const enlace = await arPost('asistente.solicitudes.programada', {
-            id_solicitud: id,
-            id_cita: creada.data && creada.data.id,
+        // ASI-05 fix: un solo endpoint atómico evita que la solicitud pendiente
+        // bloquee su propio horario al validar conflictos.
+        const r = await arPost('asistente.solicitudes.programarCita', {
+            id_solicitud:  id,
+            id_odontologo: datos.id_odontologo,
+            fecha:         datos.fecha,
+            hora:          datos.hora,
+            duracion:      datos.duracion,
+            tipo_consulta: datos.tipo_consulta,
+            observaciones: datos.observaciones,
         });
 
         cerrarModal('modal-arep-programar');
-        if (enlace.ok) {
+        if (r.ok) {
             mostrarToast('Listo: la cita quedó agendada y la solicitud marcada como programada.', 'exito', 6000);
         } else {
-            mostrarToast('La cita se agendó, pero no pudimos marcar la solicitud como programada. Actualice la lista.', 'aviso', 8000);
+            mostrarToast(r.error || 'No se pudo agendar la cita.', 'peligro', 6000);
         }
         asiSolCargar();
     } finally {
