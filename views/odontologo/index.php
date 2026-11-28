@@ -747,7 +747,7 @@
                             $pendiente_cobro += max(0, (float)$c['total'] - $pagado);
                         }
                     }
-                    $fmt = fn($n) => $n >= 1000000 ? '₡' . number_format($n/1000000, 1) . 'M' : ($n >= 1000 ? '₡' . number_format($n/1000, 0) . 'K' : '₡' . number_format($n, 0));
+                    $fmt = fn($n) => '₡' . number_format($n, 0, ',', '.');
                 ?>
                 <div class="kpi-grid" style="margin-bottom:22px;">
                     <div class="kpi-card">
