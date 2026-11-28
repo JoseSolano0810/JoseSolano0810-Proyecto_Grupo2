@@ -270,7 +270,7 @@ class AsistenteReportesController
             $this->responder(['ok' => false, 'conflicto' => true, 'error' => $e->getMessage()], 409);
         } catch (\Throwable $e) {
             error_log('ASI-05 programarCita: ' . $e->getMessage());
-            $this->responder(['ok' => false, 'error' => 'No se pudo crear la cita. Intente de nuevo.'], 500);
+            $this->responder(['ok' => false, 'error' => $e->getMessage()], 500); // DEBUG temporal
         }
     }
 
