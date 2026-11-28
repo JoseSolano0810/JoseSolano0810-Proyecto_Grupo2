@@ -112,7 +112,22 @@ class CitaController
     public function listarMisCitas(): array
     {
         $citas = array_map([$this, 'formatear'], $this->model->consultar(['id_paciente' => $this->idUsuario()]));
-        return array_reverse($citas);
+        $citas = array_reverse($citas);
+
+        // PAC-01: ajuste visual — si ya pasó la fecha+hora_fin y sigue "programada" o
+        // "confirmada", mostrarla como "atendida" en el portal (sin modificar la BD).
+        $ahora = date('Y-m-d H:i:s');
+        foreach ($citas as &$c) {
+            if (
+                in_array($c['estado'], ['programada', 'confirmada'], true) &&
+                ($c['fecha'] . ' ' . $c['hora_fin'] . ':00') < $ahora
+            ) {
+                $c['estado'] = 'atendida';
+            }
+        }
+        unset($c);
+
+        return $citas;
     }
 
     /** Portal del paciente: su próxima cita activa */
