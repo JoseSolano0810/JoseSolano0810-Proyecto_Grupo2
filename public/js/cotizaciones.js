@@ -98,12 +98,12 @@ async function cotCargarTratamientos(idPaciente) {
                 `<option value="${t.id_tratamiento}">${typeof escapar === 'function' ? escapar(t.nombre) : t.nombre}</option>`
             ).join('');
 
-        // Al elegir un tratamiento, pre-poblar el picker con sus piezas dentales
+        // Al elegir un tratamiento, actualizar el picker si existe en el DOM
         sel.onchange = function () {
             const idSel  = parseInt(this.value) || 0;
             const trat   = _cotTratamientos.find(t => t.id_tratamiento === idSel);
             const piezas = (trat && Array.isArray(trat.piezas)) ? trat.piezas : [];
-            if (typeof trRenderPicker === 'function') {
+            if (typeof trRenderPicker === 'function' && document.getElementById('cot-picker')) {
                 trRenderPicker('cot-picker', piezas);
             }
         };
@@ -131,16 +131,21 @@ async function cotGuardar() {
     const observaciones = document.getElementById('cot-observaciones')?.value?.trim()  || '';
     const btnGuardar    = document.getElementById('cot-btn-guardar');
 
-    // Leer piezas dentales del picker visual (trLeerPiezas definido en tratamientos.js)
-    const piezasDentales = typeof trLeerPiezas === 'function'
-        ? trLeerPiezas('cot-picker')
-        : [];
+    // Piezas dentales: tomadas del tratamiento seleccionado (ya asignadas al crear el tratamiento)
+    // Si existe un picker visual en el DOM se leen de ahí; si no, del array _cotTratamientos
+    let piezasDentales = [];
+    const pickerEl = document.getElementById('cot-picker');
+    if (pickerEl && typeof trLeerPiezas === 'function') {
+        piezasDentales = trLeerPiezas('cot-picker');
+    } else {
+        const trat = _cotTratamientos.find(t => t.id_tratamiento === parseInt(idTratamiento));
+        piezasDentales = (trat && Array.isArray(trat.piezas)) ? trat.piezas : [];
+    }
 
-    if (!idPaciente)           return mostrarToast('Seleccione un paciente.',              'aviso');
-    if (!idTratamiento)        return mostrarToast('Seleccione un tratamiento.',            'aviso');
-    if (subtotal <= 0)         return mostrarToast('Ingrese un subtotal mayor a 0.',        'aviso');
-    if (!descripcion)          return mostrarToast('Ingrese una descripción.',              'aviso');
-    if (!piezasDentales.length) return mostrarToast('Seleccione al menos una pieza dental.', 'aviso');
+    if (!idPaciente)    return mostrarToast('Seleccione un paciente.',           'aviso');
+    if (!idTratamiento) return mostrarToast('Seleccione un tratamiento.',         'aviso');
+    if (subtotal <= 0)  return mostrarToast('Ingrese un subtotal mayor a 0.',     'aviso');
+    if (!descripcion)   return mostrarToast('Ingrese una descripción.',           'aviso');
 
     if (btnGuardar) {
         btnGuardar.disabled   = true;
