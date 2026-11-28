@@ -452,6 +452,9 @@ async function cotxGuardarEstado() {
 /* ── Inicialización ─────────────────────────────────────────────── */
 
 document.addEventListener('DOMContentLoaded', function () {
+    // Cargar caché de cotizaciones al inicio para que Ver/Estado funcionen sin esperar clic
+    recargarCotizaciones();
+
     // Recálculo al escribir
     ['cot-subtotal', 'cot-descuento'].forEach(id => {
         document.getElementById(id)?.addEventListener('input', cotRecalcular);
