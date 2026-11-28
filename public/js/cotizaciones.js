@@ -272,10 +272,14 @@ function cotVerDetalle(c) {
     abrirModal('modal-ver-cotizacion');
 }
 
+/* ── Caché de cotizaciones (para acciones sobre filas) ─────────── */
+let _cotCache = [];
+
 /* ── Recargar tabla de cotizaciones ────────────────────────────── */
 
 /**
  * Recarga el tbody#cot-tbody con los datos actuales del servidor.
+ * Incluye columna Acciones con botones Ver/Imprimir y Cambiar Estado.
  */
 async function recargarCotizaciones() {
     const base  = (window.ODENT && window.ODENT.base) || (typeof BASE !== 'undefined' ? BASE : '');
@@ -286,6 +290,7 @@ async function recargarCotizaciones() {
         const res  = await fetch(`${base}/index.php?accion=cotizaciones.listar`);
         const data = await res.json();
         if (!Array.isArray(data)) return;
+        _cotCache = data;
 
         const badgeMap = {
             aprobada:  'confirmada',
@@ -293,6 +298,9 @@ async function recargarCotizaciones() {
             pagada:    'completada',
             pendiente: 'pendiente'
         };
+
+        // Detectar cuántas columnas tiene el thead para el colspan vacío
+        const cols = tbody.closest('table')?.querySelectorAll('thead th').length || 7;
 
         tbody.innerHTML = data.length
             ? data.map(c => `
@@ -303,10 +311,141 @@ async function recargarCotizaciones() {
                     <td>${c.fecha}</td>
                     <td>₡${Number(c.total).toLocaleString('es-CR')}</td>
                     <td><span class="badge-estado badge-${badgeMap[c.estado] ?? 'pendiente'}">${c.estado.charAt(0).toUpperCase() + c.estado.slice(1)}</span></td>
+                    <td style="white-space:nowrap;">
+                        <button type="button" class="btn-outline-odent" style="font-size:12px;padding:4px 10px;"
+                            onclick="cotxVerDetalle(${c.id_cotizacion})" title="Ver detalle">
+                            <i class="bi bi-eye"></i> Ver
+                        </button>
+                        ${c.estado === 'pendiente' ? `<button type="button" class="btn-odent" style="font-size:12px;padding:4px 10px;margin-left:4px;"
+                            onclick="cotxAbrirEstado(${c.id_cotizacion})" title="Aprobar o rechazar">
+                            <i class="bi bi-check2-square"></i> Estado
+                        </button>` : ''}
+                    </td>
                 </tr>`).join('')
-            : '<tr><td colspan="6" style="text-align:center;color:#888;">Sin cotizaciones registradas</td></tr>';
+            : `<tr><td colspan="${cols}" style="text-align:center;color:#888;">Sin cotizaciones registradas</td></tr>`;
     } catch (e) {
         // Silencioso — la tabla simplemente no se actualiza
+    }
+}
+
+/* ── Ver detalle de cotización ─────────────────────────────────── */
+
+function cotxVerDetalle(id) {
+    const c = _cotCache.find(x => Number(x.id_cotizacion) === Number(id));
+    if (!c) return mostrarToast('No se encontró la cotización.', 'aviso');
+
+    const badgeMap = { aprobada: 'confirmada', rechazada: 'cancelada', pagada: 'completada', pendiente: 'pendiente' };
+    const badge    = badgeMap[c.estado] ?? 'pendiente';
+    const fmt      = n => '₡' + Number(n).toLocaleString('es-CR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const esc      = t => String(t ?? '—').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    const contenedor = document.getElementById('cot-ver-contenido');
+    if (!contenedor) return;
+
+    contenedor.innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="campo-grupo" style="margin:0;">
+                <label style="font-size:12px;color:var(--gris-azulado);">Cotización #</label>
+                <p style="font-size:14px;font-weight:700;margin:0;">${c.id_cotizacion}</p>
+            </div>
+            <div class="campo-grupo" style="margin:0;">
+                <label style="font-size:12px;color:var(--gris-azulado);">Estado</label>
+                <p style="margin:0;"><span class="badge-estado badge-${badge}">${c.estado.charAt(0).toUpperCase() + c.estado.slice(1)}</span></p>
+            </div>
+            <div class="campo-grupo" style="margin:0;">
+                <label style="font-size:12px;color:var(--gris-azulado);">Paciente</label>
+                <p style="font-size:14px;margin:0;">${esc(c.paciente)}</p>
+            </div>
+            <div class="campo-grupo" style="margin:0;">
+                <label style="font-size:12px;color:var(--gris-azulado);">Tratamiento</label>
+                <p style="font-size:14px;margin:0;">${esc(c.tratamiento)}</p>
+            </div>
+        </div>
+        <div class="campo-grupo" style="margin-bottom:10px;">
+            <label style="font-size:12px;color:var(--gris-azulado);">Descripción</label>
+            <p style="font-size:14px;margin:0;">${esc(c.descripcion)}</p>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;background:var(--fondo-odent,#f8f9fa);border-radius:8px;padding:12px;margin-top:10px;">
+            <div>
+                <div style="font-size:12px;color:var(--gris-azulado);">Subtotal</div>
+                <div style="font-weight:600;">${fmt(c.subtotal)}</div>
+            </div>
+            <div>
+                <div style="font-size:12px;color:var(--gris-azulado);">IVA 13%</div>
+                <div style="font-weight:600;">${fmt(c.iva)}</div>
+            </div>
+            <div>
+                <div style="font-size:12px;color:var(--gris-azulado);">Total</div>
+                <div style="font-weight:700;font-size:16px;color:var(--azul-odent);">${fmt(c.total)}</div>
+            </div>
+        </div>
+        ${c.observaciones ? `
+        <div class="campo-grupo" style="margin-top:10px;margin-bottom:0;">
+            <label style="font-size:12px;color:var(--gris-azulado);">Observaciones</label>
+            <p style="font-size:14px;margin:0;">${esc(c.observaciones)}</p>
+        </div>` : ''}
+    `;
+
+    abrirModal('modal-ver-cotizacion');
+}
+
+/* ── Cambiar estado de cotización (aprobar / rechazar) ─────────── */
+
+function cotxAbrirEstado(id) {
+    const c = _cotCache.find(x => Number(x.id_cotizacion) === Number(id));
+    if (!c) return mostrarToast('No se encontró la cotización.', 'aviso');
+    if (c.estado !== 'pendiente') return mostrarToast('Solo se puede cambiar el estado de una cotización pendiente.', 'aviso');
+
+    const el = document.getElementById('cotx-estado-id');
+    const elVal = document.getElementById('cotx-estado-valor');
+    const elObs = document.getElementById('cotx-estado-obs');
+    const elRes = document.getElementById('cotx-estado-resumen');
+    const fmt   = n => '₡' + Number(n).toLocaleString('es-CR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const esc   = t => String(t ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    if (el)    el.value    = c.id_cotizacion;
+    if (elVal) elVal.value = '';
+    if (elObs) elObs.value = '';
+    if (elRes) elRes.innerHTML =
+        `<strong>Cotización #${c.id_cotizacion}</strong> · ${esc(c.paciente)}<br>` +
+        `<span style="color:var(--gris-azulado);">${esc(c.tratamiento)} — Total ${fmt(c.total)}</span>`;
+
+    abrirModal('modal-cot-estado');
+}
+
+function cotxCancelarEstado() {
+    const elVal = document.getElementById('cotx-estado-valor');
+    const elObs = document.getElementById('cotx-estado-obs');
+    if (elVal) elVal.value = '';
+    if (elObs) elObs.value = '';
+    cerrarModal('modal-cot-estado');
+}
+
+async function cotxGuardarEstado() {
+    const base   = (window.ODENT && window.ODENT.base) || (typeof BASE !== 'undefined' ? BASE : '');
+    const id     = document.getElementById('cotx-estado-id')?.value;
+    const estado = document.getElementById('cotx-estado-valor')?.value;
+    const obs    = document.getElementById('cotx-estado-obs')?.value?.trim() ?? '';
+    const btn    = document.getElementById('cotx-estado-guardar');
+
+    if (!estado) return mostrarToast('Seleccione «Aprobada» o «Rechazada».', 'aviso');
+
+    if (btn) btn.disabled = true;
+    try {
+        const res  = await fetch(`${base}/index.php?accion=cotizaciones.estado`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id_cotizacion: Number(id), estado, observaciones: obs })
+        });
+        const data = await res.json();
+        if (!data.ok) return mostrarToast(data.mensaje || 'No se pudo actualizar el estado.', 'error');
+        mostrarToast(data.mensaje || 'Estado actualizado.', 'exito');
+        cotxCancelarEstado();
+        recargarCotizaciones();
+    } catch (e) {
+        mostrarToast('Error de conexión.', 'error');
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 

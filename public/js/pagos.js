@@ -216,6 +216,7 @@ async function pagoGuardar() {
 
         if (typeof recargarPagos === 'function')         recargarPagos();
         if (typeof recargarCotizaciones === 'function')  recargarCotizaciones();
+        actualizarKpisPagos();
 
     } catch (e) {
         mostrarToast('Error de conexión al registrar el pago.', 'error');
@@ -276,6 +277,58 @@ async function recargarPagos() {
             : '<tr><td colspan="7" style="text-align:center;color:#888;">Sin pagos registrados</td></tr>';
     } catch (e) {
         // Silencioso — la tabla simplemente no se actualiza
+    }
+}
+
+/* ── Actualizar KPIs de pagos en tiempo real ────────────────────── */
+
+/**
+ * Consulta pagos.listar y cotizaciones.listar para recalcular
+ * "Cobrado hoy" y "Pendiente de cobro" y actualiza los divs
+ * con data-kpi="cobrado-hoy" / data-kpi="pendiente-cobro".
+ */
+async function actualizarKpisPagos() {
+    const base   = (window.ODENT && window.ODENT.base) || (typeof BASE !== 'undefined' ? BASE : '');
+    const colones = n => '₡' + Math.round(n).toLocaleString('es-CR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+    try {
+        const [resPagos, resCots] = await Promise.all([
+            fetch(`${base}/index.php?accion=pagos.listar`),
+            fetch(`${base}/index.php?accion=cotizaciones.listar`)
+        ]);
+        const pagos = await resPagos.json();
+        const cots  = await resCots.json();
+
+        if (Array.isArray(pagos)) {
+            // Cobrado hoy: sumar pagos cuya fecha coincida con hoy (formato dd/mm/yyyy)
+            const ahora = new Date();
+            const hoy   = String(ahora.getDate()).padStart(2,'0') + '/' +
+                          String(ahora.getMonth()+1).padStart(2,'0') + '/' +
+                          ahora.getFullYear();
+            const cobradoHoy = pagos
+                .filter(p => (p.fecha_pago ?? p.fecha ?? '') === hoy)
+                .reduce((s, p) => s + Number(p.monto), 0);
+
+            document.querySelectorAll('[data-kpi="cobrado-hoy"]')
+                .forEach(el => el.textContent = colones(cobradoHoy));
+        }
+
+        if (Array.isArray(cots) && Array.isArray(pagos)) {
+            // Pendiente: total de cotizaciones pendientes/aprobadas menos lo ya pagado
+            const pagadoPorCot = {};
+            pagos.forEach(p => {
+                const id = p.id_cotizacion;
+                pagadoPorCot[id] = (pagadoPorCot[id] ?? 0) + Number(p.monto);
+            });
+            const pendiente = cots
+                .filter(c => ['pendiente', 'aprobada'].includes(c.estado))
+                .reduce((s, c) => s + Math.max(0, Number(c.total) - (pagadoPorCot[c.id_cotizacion] ?? 0)), 0);
+
+            document.querySelectorAll('[data-kpi="pendiente-cobro"]')
+                .forEach(el => el.textContent = colones(pendiente));
+        }
+    } catch (e) {
+        // Silencioso — los KPIs mantienen su valor anterior
     }
 }
 

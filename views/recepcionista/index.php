@@ -87,7 +87,7 @@
                                         'monto'
                                     ));
                                 ?>
-                                <div class="kpi-numero">₡<?= $cobradoHoy > 0 ? number_format($cobradoHoy/1000, 0).'K' : '0' ?></div>
+                                <div class="kpi-numero" data-kpi="cobrado-hoy">₡<?= number_format($cobradoHoy, 0, ',', '.') ?></div>
                                 <div class="kpi-etiqueta">Cobrado hoy</div>
                             </div>
                         </div>
@@ -357,7 +357,7 @@
                         <div class="kpi-card">
                             <div class="kpi-icono verde"><i class="bi bi-cash-stack"></i></div>
                             <div>
-                                <div class="kpi-numero">₡<?= $cobradoHoy2 > 0 ? number_format($cobradoHoy2/1000, 0).'K' : '0' ?></div>
+                                <div class="kpi-numero" data-kpi="cobrado-hoy">₡<?= number_format($cobradoHoy2, 0, ',', '.') ?></div>
                                 <div class="kpi-etiqueta">Cobrado hoy</div>
                             </div>
                         </div>
@@ -365,7 +365,7 @@
                         <div class="kpi-card">
                             <div class="kpi-icono amarillo"><i class="bi bi-hourglass"></i></div>
                             <div>
-                                <div class="kpi-numero">₡<?= $pendiente > 0 ? number_format($pendiente/1000, 0).'K' : '0' ?></div>
+                                <div class="kpi-numero" data-kpi="pendiente-cobro">₡<?= number_format($pendiente, 0, ',', '.') ?></div>
                                 <div class="kpi-etiqueta">Pendiente de cobro</div>
                             </div>
                         </div>
