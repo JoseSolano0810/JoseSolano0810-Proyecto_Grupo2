@@ -169,6 +169,10 @@ switch ($accion) {
         (new AsistenteReportesController())->programada();
         break;
 
+    case 'asistente.solicitudes.programarCita':
+        (new AsistenteReportesController())->programarCita();
+        break;
+
     case 'asistente.solicitudes.descartar':
         (new AsistenteReportesController())->descartar();
         break;
