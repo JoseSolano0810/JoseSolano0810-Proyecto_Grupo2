@@ -784,44 +784,16 @@ function repFinRender(r) {
 
     const s = r.resumen;
 
-    const signo =
-        s.balance > 0
-            ? 'positivo'
-            : (
-                s.balance < 0
-                    ? 'negativo'
-                    : 'en equilibrio'
-            );
-
-    let frase =
+    // Frase: solo ingresos, egresos y saldos pendientes — sin balance
+    const frase =
         `Entre el ${repEsc(p.desde_fmt)} y el ${repEsc(p.hasta_fmt)} ingresaron ` +
         `<strong>${repColones(s.ingresos)}</strong> ` +
-        `(${s.n_pagos} pago${s.n_pagos === 1 ? '' : 's'}) y se gastaron ` +
+        `(${s.n_pagos} pago${s.n_pagos === 1 ? '' : 's'}) y se registraron egresos por ` +
         `<strong>${repColones(s.egresos)}</strong> ` +
-        `(${s.n_egresos} gasto${s.n_egresos === 1 ? '' : 's'}). `;
+        `(${s.n_egresos} gasto${s.n_egresos === 1 ? '' : 's'}). ` +
+        `Hay <strong>${repColones(s.por_cobrar)}</strong> pendientes de cobro.`;
 
-    if (s.balance > 0) {
-        frase +=
-            `El balance es <strong>positivo</strong>: quedaron ` +
-            `<strong>${repColones(s.balance)}</strong> a favor.`;
-    } else if (s.balance < 0) {
-        frase +=
-            `El balance es <strong>negativo</strong>: se gastó ` +
-            `<strong>${repColones(-s.balance)}</strong> más de lo que ingresó.`;
-    } else {
-        frase +=
-            'El balance quedó <strong>en equilibrio</strong>.';
-    }
-
-    const colorBalance =
-        s.balance > 0
-            ? 'verde'
-            : (
-                s.balance < 0
-                    ? 'rojo'
-                    : 'azul'
-            );
-
+    // KPIs: solo ingresos, egresos y por cobrar (sin balance)
     const kpis =
         repKpi(
             'arrow-down-circle',
@@ -834,12 +806,6 @@ function repFinRender(r) {
             'rojo',
             repColones(s.egresos),
             'Egresos'
-        ) +
-        repKpi(
-            'wallet2',
-            colorBalance,
-            repColones(s.balance),
-            `Balance ${signo}`
         ) +
         repKpi(
             'cash-coin',
@@ -1098,7 +1064,7 @@ function repFinRender(r) {
             class="kpi-grid"
             style="
                 margin:20px 0;
-                grid-template-columns:repeat(4,1fr);
+                grid-template-columns:repeat(3,1fr);
             ">
             ${kpis}
         </div>
@@ -1351,7 +1317,7 @@ async function repGastoConfirmarEliminar() {
 
         if (r.ok) {
             mostrarToast(
-                'El gasto se eliminó y el balance se actualizó.',
+                'El gasto se eliminó correctamente.',
                 'exito'
             );
         } else {
