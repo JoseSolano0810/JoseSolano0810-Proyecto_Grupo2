@@ -195,6 +195,86 @@ class AsistenteReportesController
     }
 
     /**
+     * POST {id_solicitud, id_odontologo, fecha, hora, duracion, tipo_consulta, observaciones?}
+     * Crea la cita y enlaza la solicitud en una sola operación atómica.
+     * Reemplaza el flujo de dos pasos (citas.crear + asistente.solicitudes.programada)
+     * que fallaba porque la propia solicitud bloqueaba el horario.
+     */
+    public function programarCita(): void
+    {
+        $d     = $this->entrada();
+        $idSol = (int) ($d['id_solicitud'] ?? 0);
+
+        $s = $idSol ? $this->solicitudes->obtenerPorId($idSol) : null;
+        if (!$s) {
+            $this->responder(['ok' => false, 'error' => 'No encontramos esa solicitud.'], 404);
+        }
+        if ($s['estado'] !== 'pendiente') {
+            $this->responder(['ok' => false, 'error' => 'Esta solicitud ya fue atendida.'], 409);
+        }
+
+        // Validar campos mínimos
+        $fecha        = trim((string) ($d['fecha'] ?? ''));
+        $hora         = trim((string) ($d['hora'] ?? ''));
+        $duracion     = (int) ($d['duracion'] ?? 0);
+        $idOdontologo = (int) ($d['id_odontologo'] ?? 0);
+        $tipo         = trim((string) ($d['tipo_consulta'] ?? 'Urgencia'));
+        $obs          = mb_substr(trim((string) ($d['observaciones'] ?? $s['motivo'] ?? '')), 0, 500);
+
+        if (!$fecha || !$hora || !$duracion || !$idOdontologo) {
+            $this->responder(['ok' => false, 'error' => 'Complete todos los campos requeridos (fecha, hora, duración, odontólogo).'], 400);
+        }
+
+        [$h, $m]  = array_map('intval', explode(':', $hora));
+        $inicioMin = $h * 60 + $m;
+        $finMin    = $inicioMin + $duracion;
+
+        $sesion    = AuthService::usuarioActual();
+        $idUsuario = (int) ($sesion['id'] ?? 0);
+
+        $datosCita = [
+            'id_paciente'   => (int) $s['id_usuario'],
+            'id_odontologo' => $idOdontologo,
+            'fecha'         => $fecha,
+            'hora_inicio'   => sprintf('%02d:%02d:00', $h, $m),
+            'hora_fin'      => sprintf('%02d:%02d:00', intdiv($finMin, 60), $finMin % 60),
+            'duracion_min'  => $duracion,
+            'tipo_consulta' => $tipo,
+            'observaciones' => $obs,
+            'estado'        => 'programada',
+            'creada_por'    => $idUsuario,
+        ];
+
+        try {
+            $idCita = $this->solicitudes->programarConCita($idSol, $datosCita);
+
+            Bitacora::registrar(
+                'ASISTENTE_SOLICITUD_PROGRAMADA',
+                "Solicitud #{$idSol} convertida en cita #{$idCita} por usuario #{$idUsuario}"
+            );
+
+            $cita = $this->citas->obtenerPorId($idCita);
+            $this->responder([
+                'ok'      => true,
+                'mensaje' => 'Cita agendada correctamente.',
+                'id_cita' => $idCita,
+                'cita'    => $cita ? [
+                    'id'          => $idCita,
+                    'fecha'       => $cita['fecha'],
+                    'hora'        => substr($cita['hora_inicio'], 0, 5),
+                    'odontologo'  => $cita['odontologo'] ?? '',
+                    'tipo'        => $cita['tipo_consulta'],
+                ] : null,
+            ], 201);
+        } catch (HorarioSolicitudNoDisponibleException $e) {
+            $this->responder(['ok' => false, 'conflicto' => true, 'error' => $e->getMessage()], 409);
+        } catch (\Throwable $e) {
+            error_log('ASI-05 programarCita: ' . $e->getMessage());
+            $this->responder(['ok' => false, 'error' => 'No se pudo crear la cita. Intente de nuevo.'], 500);
+        }
+    }
+
+    /**
      * POST {id_solicitud, id_cita}: la cita ya se creó con citas.crear; aquí se enlaza con la solicitud.
      * Se comprueba que la cita sea realmente del paciente que la pidió.
      */

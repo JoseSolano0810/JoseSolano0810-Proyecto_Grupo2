@@ -275,15 +275,18 @@ class SolicitudCitaAsistente
         }
     }
 
-    private function exigirHorarioLibre(int $odontologo, string $fecha, string $inicio, string $fin, ?int $idUsuario = null): void
+    private function exigirHorarioLibre(int $odontologo, string $fecha, string $inicio, string $fin, ?int $idUsuario = null, ?int $idSolicitudExcluir = null): void
     {
         $consultas = [
             "SELECT 1 FROM cita
              WHERE id_odontologo = ? AND fecha = ? AND estado <> 'cancelada'
                AND hora_inicio < ? AND hora_fin > ? LIMIT 1 FOR UPDATE",
+            // Excluye la propia solicitud cuando el admin la está convirtiendo en cita
             "SELECT 1 FROM asistente_solicitud_cita
              WHERE id_odontologo = ? AND fecha = ? AND estado = 'pendiente'
-               AND hora_inicio < ? AND hora_fin > ? LIMIT 1 FOR UPDATE",
+               AND hora_inicio < ? AND hora_fin > ?"
+            . ($idSolicitudExcluir ? " AND id_solicitud <> {$idSolicitudExcluir}" : '')
+            . " LIMIT 1 FOR UPDATE",
         ];
 
         foreach ($consultas as $sql) {
@@ -385,6 +388,70 @@ class SolicitudCitaAsistente
         );
         $stmt->execute($ids);
         return array_column($stmt->fetchAll(), 'estado', 'id_reporte');
+    }
+
+    /**
+     * ASI-05 admin: convierte la solicitud en cita real dentro de una sola transacción.
+     * 1. Verifica conflictos excluyendo la propia solicitud.
+     * 2. Inserta la cita en la tabla `cita`.
+     * 3. Marca la solicitud como `programada` y la enlaza.
+     * Devuelve el id_cita creado.
+     *
+     * $datos: id_paciente, id_odontologo, fecha, hora_inicio, hora_fin,
+     *         duracion_min, tipo_consulta, observaciones, estado, creada_por
+     */
+    public function programarConCita(int $idSolicitud, array $datos): int
+    {
+        $s = $this->obtenerPorId($idSolicitud);
+        if (!$s) throw new \RuntimeException('No se encontró la solicitud.');
+        if ($s['estado'] !== 'pendiente') throw new \RuntimeException('La solicitud ya fue atendida.');
+
+        $this->db->beginTransaction();
+        try {
+            // Si la solicitud tenía horario propio, verificar que siga libre (excluyéndola)
+            if (!empty($s['fecha'])) {
+                $this->exigirHorarioLibre(
+                    (int) $datos['id_odontologo'],
+                    $datos['fecha'],
+                    $datos['hora_inicio'],
+                    $datos['hora_fin'],
+                    null,
+                    $idSolicitud   // excluye esta solicitud del chequeo
+                );
+            }
+
+            // Insertar cita real
+            $stmt = $this->db->prepare(
+                "INSERT INTO cita
+                 (id_paciente, id_odontologo, fecha, hora_inicio, hora_fin,
+                  duracion_min, tipo_consulta, observaciones, estado, creada_por)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            );
+            $stmt->execute([
+                (int) $datos['id_paciente'],
+                (int) $datos['id_odontologo'],
+                $datos['fecha'],
+                $datos['hora_inicio'],
+                $datos['hora_fin'],
+                (int) $datos['duracion_min'],
+                $datos['tipo_consulta'],
+                $datos['observaciones'] ?? '',
+                $datos['estado'] ?? 'programada',
+                (int) ($datos['creada_por'] ?? 0),
+            ]);
+            $idCita = (int) $this->db->lastInsertId();
+
+            // Marcar solicitud programada y enlazarla
+            $this->db->prepare(
+                "UPDATE asistente_solicitud_cita SET estado = 'programada', id_cita = ? WHERE id_solicitud = ?"
+            )->execute([$idCita, $idSolicitud]);
+
+            $this->db->commit();
+            return $idCita;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     /** La solicitud ya se convirtió en una cita real del módulo de Citas */
