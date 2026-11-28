@@ -339,25 +339,19 @@
                             array_filter($pagos, fn($p) => $p['fecha'] === $hoyFmt),
                             'monto'
                         ));
-                        // Bug 1 fix: sumar saldo_pendiente real desde $pagos (incluye subquery en Pago::obtenerTodos)
-                        $saldosPorCot2 = [];
+                        // Bug 1 fix: calcular saldo real = total - suma de pagos por cotización
+                        $pagadoPorCot2 = [];
                         foreach ($pagos as $p) {
                             $idCot = $p['id_cotizacion'];
-                            if (!isset($saldosPorCot2[$idCot])) {
-                                $saldosPorCot2[$idCot] = (float)($p['saldo_pendiente'] ?? 0);
-                            }
+                            $pagadoPorCot2[$idCot] = ($pagadoPorCot2[$idCot] ?? 0) + (float)$p['monto'];
                         }
-                        // Cotizaciones sin pagos aún: saldo = total
+                        $pendiente = 0;
                         foreach ($cotizaciones as $c) {
-                            if ($c['estado'] !== 'pagada' && !isset($saldosPorCot2[$c['id_cotizacion']])) {
-                                $saldosPorCot2[$c['id_cotizacion']] = (float)$c['total'];
+                            if ($c['estado'] !== 'pagada') {
+                                $pagado = $pagadoPorCot2[$c['id_cotizacion']] ?? 0;
+                                $pendiente += max(0, (float)$c['total'] - $pagado);
                             }
                         }
-                        $estadosPend2 = array_column(
-                            array_filter($cotizaciones, fn($c) => $c['estado'] !== 'pagada'),
-                            null, 'id_cotizacion'
-                        );
-                        $pendiente = array_sum(array_intersect_key($saldosPorCot2, $estadosPend2));
                     ?>
                     <div class="kpi-grid" style="margin-bottom:22px;">
                         <div class="kpi-card">
@@ -1205,6 +1199,8 @@
 
     <?php endif; ?>
 
+    <!-- BASE debe definirse antes de cualquier script externo que lo use -->
+    <script>const BASE = '<?= BASE_URL ?>';</script>
     <script src="<?= BASE_URL ?>/public/js/app.js?v=<?= @filemtime(ROOT_PATH . '/public/js/app.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/citas.js?v=<?= @filemtime(ROOT_PATH . '/public/js/citas.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/cotizaciones.js?v=<?= @filemtime(ROOT_PATH . '/public/js/cotizaciones.js') ?>"></script>
@@ -1217,8 +1213,6 @@
 
     <?php if ($esRecepcionista || $esAsistenteDental): ?>
     <script>
-
-        const BASE = '<?= BASE_URL ?>';
 
         function pacAbrirEditar(paciente) {
             document.getElementById('pac-edit-id-usuario').value = paciente.id_usuario;
