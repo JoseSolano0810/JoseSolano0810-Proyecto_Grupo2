@@ -696,22 +696,37 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Paciente</th>
+                                <th>Tratamiento</th>
                                 <th>Fecha</th>
                                 <th>Total</th>
                                 <th>Estado</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="cot-tbody">
                             <?php foreach ($cotizaciones as $c): ?>
                                 <tr>
                                     <td><strong>#<?= $c['id_cotizacion'] ?></strong></td>
-                                    <td><?= htmlspecialchars($c['paciente']) ?></td>
+                                    <td><?= htmlspecialchars($c['paciente'] ?? '—') ?></td>
+                                    <td><?= htmlspecialchars($c['tratamiento'] ?? '—') ?></td>
                                     <td><?= $c['fecha'] ?></td>
                                     <td>₡<?= number_format($c['total'], 0, ',', '.') ?></td>
                                     <td>
                                         <span class="badge-estado badge-<?= $c['estado'] === 'aprobada' ? 'confirmada' : ($c['estado'] === 'rechazada' ? 'cancelada' : ($c['estado'] === 'pagada' ? 'completada' : 'pendiente')) ?>">
                                             <?= ucfirst($c['estado']) ?>
                                         </span>
+                                    </td>
+                                    <td style="white-space:nowrap;">
+                                        <button type="button" class="btn-outline-odent" style="font-size:12px;padding:4px 10px;"
+                                            onclick="cotxVerDetalle(<?= $c['id_cotizacion'] ?>)" title="Ver detalle">
+                                            <i class="bi bi-eye"></i> Ver
+                                        </button>
+                                        <?php if ($c['estado'] === 'pendiente'): ?>
+                                        <button type="button" class="btn-odent" style="font-size:12px;padding:4px 10px;margin-left:4px;"
+                                            onclick="cotxAbrirEstado(<?= $c['id_cotizacion'] ?>)" title="Aprobar o rechazar">
+                                            <i class="bi bi-check2-square"></i> Estado
+                                        </button>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -753,14 +768,14 @@
                     <div class="kpi-card">
                         <div class="kpi-icono verde"><i class="bi bi-cash-stack"></i></div>
                         <div>
-                            <div class="kpi-numero"><?= $fmt($cobrado_hoy) ?></div>
+                            <div class="kpi-numero" data-kpi="cobrado-hoy"><?= $fmt($cobrado_hoy) ?></div>
                             <div class="kpi-etiqueta">Cobrado hoy</div>
                         </div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-icono amarillo"><i class="bi bi-hourglass"></i></div>
                         <div>
-                            <div class="kpi-numero"><?= $fmt($pendiente_cobro) ?></div>
+                            <div class="kpi-numero" data-kpi="pendiente-cobro"><?= $fmt($pendiente_cobro) ?></div>
                             <div class="kpi-etiqueta">Pendiente de cobro</div>
                         </div>
                     </div>
@@ -1201,6 +1216,53 @@
                 <button class="btn-outline-odent" onclick="cerrarModal('modal-nueva-cotizacion')">Cancelar</button>
                 <button class="btn-odent" id="cot-btn-guardar" onclick="cotGuardar()">
                     <i class="bi bi-check-lg"></i> Crear cotización
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ver detalle de cotización -->
+    <div class="modal-overlay" id="modal-ver-cotizacion">
+        <div class="modal-caja">
+            <div class="modal-header">
+                <h3>Detalle de cotización</h3>
+                <button class="modal-cerrar" onclick="cerrarModal('modal-ver-cotizacion')"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-cuerpo" id="cot-ver-contenido" style="padding:16px 20px;"></div>
+            <div class="modal-footer">
+                <button class="btn-outline-odent" onclick="cerrarModal('modal-ver-cotizacion')">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Cambiar estado de cotización (aprobar / rechazar) -->
+    <div class="modal-overlay" id="modal-cot-estado">
+        <div class="modal-caja" style="max-width:440px;">
+            <div class="modal-header">
+                <h3>Cambiar estado</h3>
+                <button class="modal-cerrar" onclick="cotxCancelarEstado()"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-cuerpo" style="padding:16px 20px;">
+                <div id="cotx-estado-resumen" style="font-size:14px;margin-bottom:14px;"></div>
+                <input type="hidden" id="cotx-estado-id">
+                <div class="campo-grupo">
+                    <label>Nuevo estado *</label>
+                    <select id="cotx-estado-valor" class="campo-input">
+                        <option value="">— Seleccione —</option>
+                        <option value="aprobada">Aprobada</option>
+                        <option value="rechazada">Rechazada</option>
+                    </select>
+                </div>
+                <div class="campo-grupo">
+                    <label>Observaciones <span style="font-weight:400;color:var(--gris-azulado);">(opcional)</span></label>
+                    <textarea id="cotx-estado-obs" class="campo-input" rows="3" maxlength="500"
+                        placeholder="Motivo o comentarios de la decisión…"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-outline-odent" onclick="cotxCancelarEstado()">Cancelar</button>
+                <button type="button" class="btn-odent" id="cotx-estado-guardar" onclick="cotxGuardarEstado()">
+                    <i class="bi bi-check-lg"></i> Confirmar cambio
                 </button>
             </div>
         </div>
