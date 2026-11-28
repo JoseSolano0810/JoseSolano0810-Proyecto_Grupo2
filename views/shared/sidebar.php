@@ -129,11 +129,6 @@
                 <i class="bi bi-file-earmark-medical"></i> Documentos
             </a>
 
-                        <div class="sidebar-seccion-titulo">Asistente inteligente</div>
-
-            <a class="sidebar-enlace <?= $pagina_activa === 'asistente-reportes' ? 'activo' : '' ?>" onclick="mostrarPagina('asistente-reportes')">
-                <i class="bi bi-robot"></i> Reportes del asistente
-            </a>
             <div class="sidebar-seccion-titulo">Inventario</div>
 
             <a class="sidebar-enlace <?= $pagina_activa === 'inventario' ? 'activo' : '' ?>" onclick="mostrarPagina('inventario')">
@@ -205,10 +200,6 @@
 
             <a class="sidebar-enlace <?= $pagina_activa === 'tratamientos' ? 'activo' : '' ?>" onclick="mostrarPagina('tratamientos')">
                 <i class="bi bi-bandaid"></i> Mis tratamientos
-            </a>
-
-            <a class="sidebar-enlace <?= $pagina_activa === 'finalizados' ? 'activo' : '' ?>" onclick="mostrarPagina('finalizados')">
-                <i class="bi bi-clipboard2-check"></i> Tratamientos finalizados
             </a>
 
             <a class="sidebar-enlace <?= $pagina_activa === 'pagos' ? 'activo' : '' ?>" onclick="mostrarPagina('pagos')">
