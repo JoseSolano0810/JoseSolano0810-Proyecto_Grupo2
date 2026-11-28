@@ -16,7 +16,8 @@ class PagoController
             'recepcionista',
             'asistente_dental',
             'administrador',
-            'odontologo'
+            'odontologo',
+            'paciente',         // PAC-01: portal de solo lectura
         ]);
 
         $this->model           = new Pago();
@@ -109,6 +110,99 @@ class PagoController
                 'ok'      => false,
                 'mensaje' => 'No se pudo consultar el estado financiero.',
             ]);
+        }
+    }
+
+    /* ── PAC-01: Portal del paciente ───────────────────────────── */
+
+    /**
+     * Devuelve el resumen de pagos filtrado para el paciente en sesión.
+     * Retorna: ['pagos' => [...], 'pendientes' => [...], 'saldo' => float]
+     */
+    public function resumenPortalPaciente(): array
+    {
+        try {
+            $sesion    = AuthService::usuarioActual();
+            $idUsuario = (int) $sesion['id'];
+
+            $db  = \Database::getInstance()->getConexion();
+            $stm = $db->prepare(
+                'SELECT id_paciente FROM pacientes WHERE id_usuario = ? LIMIT 1'
+            );
+            $stm->execute([$idUsuario]);
+            $fila = $stm->fetch(\PDO::FETCH_ASSOC);
+
+            if (!$fila) {
+                return ['pagos' => [], 'pendientes' => [], 'saldo' => 0.0];
+            }
+
+            $idPaciente = (int) $fila['id_paciente'];
+
+            // Pagos registrados del paciente (a través de sus cotizaciones)
+            $stmPagos = $db->prepare("
+                SELECT p.id_pago,
+                       p.fecha_pago,
+                       p.monto,
+                       p.metodo,
+                       c.estado AS cotizacion_estado,
+                       t.nombre AS concepto
+                FROM   pagos p
+                JOIN   cotizaciones c ON c.id_cotizacion = p.id_cotizacion
+                JOIN   tratamientos t ON t.id_tratamiento = c.id_tratamiento
+                WHERE  c.id_paciente = ?
+                ORDER  BY p.fecha_pago DESC
+            ");
+            $stmPagos->execute([$idPaciente]);
+
+            $pagos = [];
+            foreach ($stmPagos->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                $pagos[] = [
+                    'id'       => (int) $r['id_pago'],
+                    'fecha'    => date('d/m/Y', strtotime($r['fecha_pago'])),
+                    'concepto' => $r['concepto']          ?? '—',
+                    'monto'    => (float) $r['monto'],
+                    'metodo'   => ucfirst($r['metodo']    ?? ''),
+                    'estado'   => $r['cotizacion_estado'] ?? 'pendiente',
+                ];
+            }
+
+            // Cotizaciones con saldo aún pendiente
+            $stmPend = $db->prepare("
+                SELECT c.id_cotizacion,
+                       c.total,
+                       t.nombre                    AS concepto,
+                       COALESCE(SUM(p.monto), 0)   AS pagado
+                FROM   cotizaciones c
+                JOIN   tratamientos t ON t.id_tratamiento = c.id_tratamiento
+                LEFT   JOIN pagos p   ON p.id_cotizacion  = c.id_cotizacion
+                WHERE  c.id_paciente = ?
+                  AND  c.estado NOT IN ('pagada', 'cancelada', 'rechazada')
+                GROUP  BY c.id_cotizacion, c.total, t.nombre
+                HAVING (c.total - COALESCE(SUM(p.monto), 0)) > 0
+                ORDER  BY c.id_cotizacion ASC
+            ");
+            $stmPend->execute([$idPaciente]);
+
+            $pendientes = [];
+            $saldo      = 0.0;
+            foreach ($stmPend->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                $debe         = (float) $r['total'] - (float) $r['pagado'];
+                $pendientes[] = [
+                    'id_cotizacion' => (int) $r['id_cotizacion'],
+                    'concepto'      => $r['concepto'] ?? '—',
+                    'monto'         => $debe,
+                ];
+                $saldo += $debe;
+            }
+
+            return [
+                'pagos'      => $pagos,
+                'pendientes' => $pendientes,
+                'saldo'      => round($saldo, 2),
+            ];
+
+        } catch (\Throwable $e) {
+            return ['pagos' => [], 'pendientes' => [], 'saldo' => 0.0];
         }
     }
 
