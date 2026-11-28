@@ -41,14 +41,21 @@ class Pago
 
     /**
      * Lista todos los pagos con datos de cotización y paciente.
+     * Incluye saldo_pendiente real (total - suma de pagos de esa cotización).
      */
     public function obtenerTodos(): array
     {
         $stmt = $this->db->query(
             "SELECT pa.*,
-                    c.total           AS cotizacion_total,
-                    c.estado          AS cotizacion_estado,
-                    u.nombre_completo AS paciente_nombre
+                    c.total                                              AS cotizacion_total,
+                    c.estado                                             AS cotizacion_estado,
+                    u.nombre_completo                                    AS paciente_nombre,
+                    GREATEST(
+                        c.total - COALESCE(
+                            (SELECT SUM(monto) FROM pago
+                             WHERE id_cotizacion = c.id_cotizacion), 0
+                        ), 0
+                    )                                                    AS saldo_pendiente
              FROM pago pa
              JOIN cotizacion c ON c.id_cotizacion = pa.id_cotizacion
              JOIN paciente  p  ON p.id_paciente   = c.id_paciente
@@ -239,11 +246,6 @@ class Pago
         } elseif ($saldoTotal > 0.009) {
             $estadoFinanciero = 'con_deuda';
         } elseif ($saldoTotal < -0.009) {
-            /*
-             * Lo dejamos preparado para FIN-04 escenario
-             * saldo a favor, aunque por ahora FIN-03
-             * impide sobrepagos.
-             */
             $estadoFinanciero = 'saldo_favor';
         } else {
             $estadoFinanciero = 'al_dia';
@@ -309,9 +311,6 @@ class Pago
 
     /**
      * Portal del paciente — resumen de pagos REAL (por id de USUARIO). Solo lectura.
-     * Usa la misma fuente que el asistente (pendientesPorPaciente), así ambos coinciden.
-     *
-     * @return array{pagos:array,pendientes:array,saldo:float}
      */
     public function resumenPortalPaciente(int $idUsuario): array
     {

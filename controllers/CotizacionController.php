@@ -7,7 +7,7 @@ require_once ROOT_PATH . '/services/AuthService.php';
 class CotizacionController
 {
     private Cotizacion $model;
-    private const IVA = 0.13;
+    private const IVA = 0.13; // 13% fijo por ley en Costa Rica — no editable
 
     public function __construct()
     {
@@ -35,7 +35,7 @@ class CotizacionController
                     'tratamiento'        => $r['tratamiento_nombre'] ?? '—',
                     'descripcion'        => $r['descripcion']        ?? '',
                     'piezas_dentales'    => $r['piezas_dentales']    ?? '',
-                    'tasa_iva'           => (float) ($r['tasa_iva'] ?? 13),
+                    'tasa_iva'           => self::IVA * 100, // siempre 13%
                     'subtotal'           => (float) $r['subtotal'],
                     'descuento'          => (float) $r['descuento'],
                     'iva'                => (float) $r['iva'],
@@ -99,6 +99,7 @@ class CotizacionController
      * POST ?accion=cotizaciones.crear
      * Body JSON: id_tratamiento, id_paciente, descripcion,
      *            subtotal, descuento, observaciones
+     * Nota: iva_porcentaje del body se ignora — IVA siempre es 13% por ley (CR).
      */
     public function crear(): void
     {
@@ -114,15 +115,16 @@ class CotizacionController
             $piezas        = trim((string) ($datos['piezas_dentales'] ?? ''));
             $subtotal      = (float) ($datos['subtotal']     ?? 0);
             $descuento     = (float) ($datos['descuento']    ?? 0);
-            $tasaTxt       = trim((string) ($datos['iva_porcentaje'] ?? ''));
-            $tasa          = $tasaTxt === '' ? self::IVA * 100 : (float) $tasaTxt;
+
+            // IVA siempre 13% por ley en Costa Rica — se ignora cualquier valor del body
+            $tasa = self::IVA * 100;
 
             $faltan = [];
-            if (!$idPaciente)    $faltan[] = 'paciente';
-            if (!$idTratamiento) $faltan[] = 'tratamiento';
-            if ($piezas === '')  $faltan[] = 'piezas dentales';
+            if (!$idPaciente)        $faltan[] = 'paciente';
+            if (!$idTratamiento)     $faltan[] = 'tratamiento';
+            if ($piezas === '')      $faltan[] = 'piezas dentales';
             if ($descripcion === '') $faltan[] = 'descripción';
-            if ($subtotal <= 0)  $faltan[] = 'subtotal (mayor a 0)';
+            if ($subtotal <= 0)      $faltan[] = 'subtotal (mayor a 0)';
             if ($faltan) {
                 http_response_code(400);
                 echo json_encode([
@@ -142,11 +144,7 @@ class CotizacionController
                 ], JSON_UNESCAPED_UNICODE);
                 return;
             }
-            if ($tasa < 0 || $tasa > 100) {
-                http_response_code(400);
-                echo json_encode(['ok' => false, 'mensaje' => 'El porcentaje de impuesto debe estar entre 0 y 100.']);
-                return;
-            }
+
             if ($descuento < 0 || $descuento > $subtotal) {
                 http_response_code(400);
                 echo json_encode(['ok' => false, 'mensaje' => 'El descuento no puede ser negativo ni mayor al subtotal.']);
@@ -203,7 +201,7 @@ class CotizacionController
     /**
      * POST ?accion=cotizaciones.estado   (FIN-02)
      * Body: id_cotizacion, estado (aprobada|rechazada), observaciones (opcional)
-     * Solo una cotización PENDIENTE puede aprobarse o rechazarse. Se guarda fecha y observaciones.
+     * Solo una cotización PENDIENTE puede aprobarse o rechazarse.
      */
     public function cambiarEstado(): void
     {
@@ -261,7 +259,7 @@ class CotizacionController
 
     /**
      * GET ?accion=cotizaciones.detalle&id=N   (FIN-01 esc. 3)
-     * Detalle completo de una cotización ya registrada, para consultarla o imprimirla.
+     * Detalle completo de una cotización ya registrada.
      */
     public function detalle(): void
     {
@@ -284,7 +282,7 @@ class CotizacionController
                 'piezas_dentales' => $cot['piezas_dentales'] ?? '',
                 'subtotal'        => (float) $cot['subtotal'],
                 'descuento'       => (float) $cot['descuento'],
-                'tasa_iva'        => (float) ($cot['tasa_iva'] ?? 13),
+                'tasa_iva'        => self::IVA * 100, // siempre 13%
                 'iva'             => (float) $cot['iva'],
                 'total'           => (float) $cot['total'],
                 'estado'          => $cot['estado'],
@@ -321,7 +319,7 @@ class CotizacionController
 
     private function bodyJson(): array
     {
-        // Soporta tanto JSON (odontologo/guardarJSON) como FormData (recepcionista)
+        // Soporta tanto JSON como FormData
         if (!empty($_POST)) {
             return $_POST;
         }
