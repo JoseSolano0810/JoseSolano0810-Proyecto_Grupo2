@@ -1,6 +1,7 @@
 <?php
 
 require_once ROOT_PATH . '/models/Tratamiento.php';
+require_once ROOT_PATH . '/models/ExpedienteClinico.php';
 require_once ROOT_PATH . '/models/Bitacora.php';
 require_once ROOT_PATH . '/services/AuthService.php';
 require_once ROOT_PATH . '/services/NotificacionService.php';
@@ -15,11 +16,13 @@ class TratamientoController
     private const ROLES_GESTION = ['odontologo', 'administrador'];
 
     private Tratamiento $model;
+    private ExpedienteClinico $expediente;
 
     public function __construct()
     {
         AuthService::requerir(['odontologo', 'administrador', 'paciente']);
         $this->model = new Tratamiento();
+        $this->expediente = new ExpedienteClinico();
     }
 
     /* ── Utilidades ─────────────────────────────────────────── */
@@ -113,7 +116,7 @@ class TratamientoController
             'estado'             => $t['estado'],
             'estado_texto'       => Tratamiento::ETIQUETAS[$t['estado']] ?? $t['estado'],
             'progreso'           => (int) $t['progreso'],
-            'observaciones'      => $t['observaciones'] ?? '',
+            'observaciones'      => $this->rolActivo() === 'paciente' ? '' : ($t['observaciones'] ?? ''),
             'piezas'             => $t['piezas'] ?? [],
             'asociado_el'        => $this->fecha($t['fecha_asociacion'], true),
         ];
@@ -202,7 +205,7 @@ class TratamientoController
         $this->responder(['ok' => true, 'pacientes' => $pacientes, 'estados' => $estados]);
     }
 
-    /** Detalle de un tratamiento con su línea de tiempo (TRA-02 esc. 2) */
+    /** Detalle de un tratamiento con su línea de tiempo (TRA-02 esc. 2 / PAC-04 / PAC-06) */
     public function detalle(): void
     {
         $id = (int) ($_GET['id'] ?? 0);
@@ -212,15 +215,62 @@ class TratamientoController
             $this->responder(['ok' => false, 'error' => 'No encontramos ese tratamiento.'], 404);
         }
 
-        $historial = $this->model->historial($id);
-        // El paciente ve las etapas del tratamiento, no los movimientos internos de la clínica
+        $data = $this->formatear($t);
+
         if ($this->rolActivo() === 'paciente') {
-            $historial = array_values(array_filter($historial, fn($h) => $h['accion'] !== 'asociado'));
+            $atenciones = [];
+
+            if (!empty($t['id_expediente'])) {
+                $atenciones = $this->expediente->atenciones(
+                    (int) $t['id_expediente'],
+                    $id
+                );
+            }
+
+            $historial = array_map(function (array $a): array {
+                $visible = (int) ($a['visible_paciente'] ?? 0) === 1;
+
+                return [
+                    'id_atencion'      => (int) ($a['id_atencion'] ?? 0),
+                    'titulo'           => trim((string) ($a['tratamiento_realizado'] ?? '')) !== ''
+                        ? $a['tratamiento_realizado']
+                        : 'Avance clínico',
+                    'procedimiento'    => $a['tratamiento_realizado'] ?? '',
+                    'diagnostico'      => $a['diagnostico'] ?? '',
+                    'etapa_actual'     => $a['etapa_actual'] ?? '',
+                    'siguiente_etapa'  => $a['siguiente_etapa'] ?? '',
+                    'observaciones'    => $visible ? ($a['observaciones'] ?? '') : '',
+                    'usuario'          => $a['odontologo'] ?? 'Odontólogo',
+                    'odontologo'       => $a['odontologo'] ?? 'Odontólogo',
+                    'fecha'            => $this->fecha($a['created_at'] ?? null, true),
+                    'fecha_iso'        => $a['created_at'] ?? null,
+                ];
+            }, $atenciones);
+
+            $ultimo = $historial[0] ?? null;
+
+            $data['ultimo_procedimiento'] = $ultimo ? [
+                'nombre'       => $ultimo['procedimiento'],
+                'fecha'        => $ultimo['fecha'],
+                'odontologo'   => $ultimo['odontologo'],
+                'observaciones' => $ultimo['observaciones'],
+            ] : null;
+
+            $data['etapa_actual'] = $ultimo['etapa_actual'] ?? '';
+            $data['siguiente_etapa'] = $ultimo['siguiente_etapa'] ?? '';
+
+            $this->responder([
+                'ok'        => true,
+                'data'      => $data,
+                'historial' => $historial,
+            ]);
         }
+
+        $historial = $this->model->historial($id);
 
         $this->responder([
             'ok'        => true,
-            'data'      => $this->formatear($t),
+            'data'      => $data,
             'historial' => array_map([$this, 'formatearHistorial'], $historial),
         ]);
     }
