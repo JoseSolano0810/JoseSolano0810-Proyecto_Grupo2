@@ -328,6 +328,10 @@ switch ($accion) {
         (new ExpedienteController())->obtener();
         break;
 
+    case 'expedientes.tratamientos':
+        (new ExpedienteController())->listarTratamientos();
+        break;
+
     case 'expedientes.crear':
         (new ExpedienteController())->crear();
         break;
@@ -413,6 +417,7 @@ switch ($accion) {
     case 'reportes.citas':
         (new ReporteController())->citas();
         break;
+
     case 'reportes.financiero':
         (new ReporteController())->financiero();
         break;
@@ -454,6 +459,7 @@ function cargarPanel(array $sesion): void
             $pagos        = (new PagoController())->listar();
             $usuarios_sistema = [];
             $roles            = [];
+
             if ($rol === 'administrador') {
                 $datos            = (new UsuarioController())->datosVista();
                 $usuarios_sistema = $datos['usuarios'];
@@ -462,7 +468,7 @@ function cargarPanel(array $sesion): void
 
             require ROOT_PATH . '/views/odontologo/index.php';
             break;
-            
+
         case 'recepcionista':
             $citas        = (new CitaController())->listar();
             $pacientes    = (new PacienteController())->listar();
@@ -486,13 +492,20 @@ function cargarPanel(array $sesion): void
             $mis_citas        = $citaCtrl->listarMisCitas();
             $proxima_cita     = $citaCtrl->proximaCita();
             $mis_tratamientos = (new TratamientoController())->listar();
+
             // PAC-08 esc. 2: tratamiento a abrir al llegar desde una notificación
             $abrir_tratamiento = (int) ($_GET['trat'] ?? 0);
+
             try {
                 $resumen_pagos = (new Pago())->resumenPortalPaciente((int) $sesion['id']);
             } catch (Throwable $e) {
-                $resumen_pagos = ['pagos' => [], 'pendientes' => [], 'saldo' => 0.0];
+                $resumen_pagos = [
+                    'pagos' => [],
+                    'pendientes' => [],
+                    'saldo' => 0.0
+                ];
             }
+
             require ROOT_PATH . '/views/paciente/index.php';
             break;
 
