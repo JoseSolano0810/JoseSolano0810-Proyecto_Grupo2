@@ -248,6 +248,17 @@ switch ($accion) {
     case 'citas.reprogramar':
         (new CitaController())->reprogramar();
         break;
+            case 'citas.cambio.solicitar':
+        (new CitaController())->solicitarCambio();
+        break;
+
+    case 'citas.cambio.responder':
+        (new CitaController())->responderCambio();
+        break;
+
+    case 'citas.cambio.pendientes':
+        (new CitaController())->cambiosPendientes();
+        break;
 
     case 'citas.cancelar':
         (new CitaController())->cancelar();

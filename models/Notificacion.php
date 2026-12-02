@@ -13,6 +13,7 @@ class Notificacion
     public const TIPO_SOLICITUD  = 'solicitud_cita';       // personal: paciente pidió cita desde el asistente
     public const TIPO_INSUMO     = 'insumo_bajo';          // personal: insumo bajo el nivel mínimo
     public const TIPO_CITA       = 'cita_nueva';           // odontólogo: nueva cita asignada
+    public const TIPO_CAMBIO     = 'cambio_fecha';         // paciente y personal: cambio de fecha pendiente de confirmar
 
     /** Sección a la que lleva cada tipo al hacer clic (null = el paciente abre su tratamiento) */
     public const DESTINOS = [
@@ -20,17 +21,18 @@ class Notificacion
         self::TIPO_SOLICITUD => 'asistente-reportes',
         self::TIPO_INSUMO    => 'inventario',
         self::TIPO_CITA      => 'agenda',
+        self::TIPO_CAMBIO    => 'agenda',
     ];
 
     /** Tipos que ve cada rol activo en su campana (un usuario con varios roles ve solo los del rol activo) */
     public static function tiposDeRol(string $rol): array
     {
         return match ($rol) {
-            'paciente'         => [self::TIPO_AVANCE],
-            'administrador'    => [self::TIPO_REPORTE, self::TIPO_SOLICITUD, self::TIPO_INSUMO, self::TIPO_CITA],
+            'paciente'         => [self::TIPO_AVANCE, self::TIPO_CAMBIO],
+            'administrador'    => [self::TIPO_REPORTE, self::TIPO_SOLICITUD, self::TIPO_INSUMO, self::TIPO_CITA, self::TIPO_CAMBIO],
             'odontologo'       => [self::TIPO_CITA],
             'recepcionista',
-            'asistente_dental' => [self::TIPO_REPORTE, self::TIPO_SOLICITUD, self::TIPO_INSUMO],
+            'asistente_dental' => [self::TIPO_REPORTE, self::TIPO_SOLICITUD, self::TIPO_INSUMO, self::TIPO_CAMBIO],
             default            => [],
         };
     }

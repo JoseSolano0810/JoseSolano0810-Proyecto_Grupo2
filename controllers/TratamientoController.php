@@ -122,67 +122,62 @@ class TratamientoController
         ];
     }
 
-    private function formatearHistorial(array $h): array
+        private function formatearParaPaciente(array $t): array
     {
-        $etq = Tratamiento::ETIQUETAS;
-        $ant = $etq[$h['estado_anterior']] ?? null;
-        $nue = $etq[$h['estado_nuevo']] ?? null;
-
-        $titulo = match ($h['accion']) {
-            'creado'   => 'Plan creado' . ($nue ? " como «{$nue}»" : ''),
-            'estado'   => $ant && $nue ? "Cambió de «{$ant}» a «{$nue}»" : 'Actualización de estado',
-            'asociado' => 'Asociado al expediente y al odontograma',
-            default    => 'Cambio registrado',
-        };
-
-        return [
-            'accion'        => $h['accion'],
-            'titulo'        => $titulo,
-            'estado_nuevo'  => $h['estado_nuevo'],
-            'observaciones' => $h['observaciones'] ?? '',
-            'usuario'       => $h['usuario_nombre'],
-            'fecha'         => $this->fecha($h['created_at'], true),
-        ];
+        $f = $this->formatear($t);
+        foreach (['id_paciente', 'id_expediente', 'asociado', 'asociado_el', 'paciente_cedula', 'id_odontologo'] as $interno) {
+            unset($f[$interno]);
+        }
+        return $f;
     }
 
     /* ── Datos para las vistas del panel ────────────────────── */
 
-    /**
-     * Alimenta el inicio del panel y el portal del paciente.
-     * Paciente: todos sus tratamientos. Odontólogo/administrador: los que están en curso.
-     */
-    public function listar(): array
+        /** Panel de gestión: tratamientos en curso. Un paciente nunca recibe datos aquí. */
+    public function listarGestion(): array
     {
-        if ($this->rolActivo() === 'paciente') {
-            $idPaciente = $this->model->idPacientePorUsuario($this->idUsuario());
-            if (!$idPaciente) return [];
-            $filas = $this->model->consultar(['id_paciente' => $idPaciente]);
-        } else {
-            $filas = $this->model->consultar(['estado' => ['pendiente', 'en_proceso']]);
-        }
+        if (!$this->puedeGestionar()) return [];
+
+        $filas = $this->model->consultar(['estado' => ['pendiente', 'en_proceso']]);
         return array_map([$this, 'formatear'], $filas);
+    }
+
+    /** Portal del paciente (PAC-09/PAC-10): SOLO los tratamientos del paciente en sesión */
+    public function listarPortalPaciente(): array
+    {
+        if ($this->rolActivo() !== 'paciente') return [];
+
+        $idPaciente = $this->model->idPacientePorUsuario($this->idUsuario());
+        if (!$idPaciente) return [];
+
+        $filas = $this->model->consultar(['id_paciente' => $idPaciente]);
+        return array_map([$this, 'formatearParaPaciente'], $filas);
     }
 
     /* ── GET: consultas ─────────────────────────────────────── */
 
-    /** TRA-02 esc. 1 y TRA-04: búsqueda y filtros (q, estado, id_paciente) */
+    /** TRA-02 esc. 1 y TRA-04: búsqueda y filtros. Solo gestión. */
     public function consultar(): void
     {
-        $filtros = [
-            'q'      => trim($_GET['q'] ?? ''),
-            'estado' => trim($_GET['estado'] ?? ''),
-        ];
+        $this->exigirGestion();
 
-        if ($this->rolActivo() === 'paciente') {
-            $idPaciente = $this->model->idPacientePorUsuario($this->idUsuario());
-            if (!$idPaciente) $this->responder(['ok' => true, 'data' => []]);
-            $filtros['id_paciente'] = $idPaciente;
-        } else {
-            $filtros['id_paciente'] = (int) ($_GET['id_paciente'] ?? 0);
+        $filas = $this->model->consultar([
+            'q'           => trim($_GET['q'] ?? ''),
+            'estado'      => trim($_GET['estado'] ?? ''),
+            'id_paciente' => (int) ($_GET['id_paciente'] ?? 0),
+        ]);
+
+        $this->responder(['ok' => true, 'data' => array_map([$this, 'formatear'], $filas)]);
+    }
+
+    /** PAC-01: los tratamientos del paciente en sesión, en JSON */
+    public function misTratamientos(): void
+    {
+        if ($this->rolActivo() !== 'paciente') {
+            Bitacora::registrar('ACCESO_DENEGADO', 'Intento de abrir «mis tratamientos» sin ser paciente');
+            $this->responder(['ok' => false, 'error' => 'Esta opción es solo para pacientes.'], 403);
         }
-
-        $filas = array_map([$this, 'formatear'], $this->model->consultar($filtros));
-        $this->responder(['ok' => true, 'data' => $filas]);
+        $this->responder(['ok' => true, 'data' => $this->listarPortalPaciente()]);
     }
 
     /** Listas para los formularios y filtros */
@@ -211,11 +206,18 @@ class TratamientoController
         $id = (int) ($_GET['id'] ?? 0);
         $t  = $id ? $this->model->obtenerPorId($id) : null;
 
-        if (!$t || !$this->tieneAcceso($t)) {
+                if (!$t || !$this->tieneAcceso($t)) {
+            if ($t) {
+                Bitacora::registrar('ACCESO_DENEGADO', sprintf(
+                    'Intento de abrir el tratamiento #%d, que pertenece a otra persona (rol %s)',
+                    $id,
+                    $this->rolActivo() ?: 'desconocido'
+                ));
+            }
             $this->responder(['ok' => false, 'error' => 'No encontramos ese tratamiento.'], 404);
         }
 
-        $data = $this->formatear($t);
+        $data = $this->rolActivo() === 'paciente' ? $this->formatearParaPaciente($t) : $this->formatear($t);
 
         if ($this->rolActivo() === 'paciente') {
             $atenciones = [];

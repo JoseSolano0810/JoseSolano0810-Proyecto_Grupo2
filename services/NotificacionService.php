@@ -141,6 +141,40 @@ class NotificacionService
         }
     }
 
+    /** Alguien propuso cambiar la fecha de una cita: se avisa a la otra parte para que la confirme */
+    public static function cambioFechaPropuesto(array $cita, string $fecha, string $hora, bool $propusoPaciente): void
+    {
+        $texto = 'Cita del ' . date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora_inicio'], 0, 5)
+               . ': se propone pasarla al ' . date('d/m/Y', strtotime($fecha)) . ' a las ' . substr($hora, 0, 5) . '. Debe confirmarse.';
+        if ($propusoPaciente) {
+            self::avisarRoles(self::ROLES_GESTION, Notificacion::TIPO_CAMBIO, 'Un paciente pidió cambiar su cita', $texto);
+        } else {
+            self::avisarUsuario((int) $cita['id_paciente'], 'Se propone cambiar la fecha de su cita', $texto);
+        }
+    }
+
+    /** La otra parte aceptó o rechazó el cambio: se avisa a quien lo propuso */
+    public static function cambioFechaResuelto(array $cambio, bool $aceptado): void
+    {
+        $texto = 'El cambio de la cita al ' . date('d/m/Y', strtotime($cambio['fecha_nueva'])) . ' a las '
+               . substr($cambio['hora_nueva'], 0, 5) . ($aceptado ? ' fue confirmado.' : ' fue rechazado; la cita sigue en su fecha original.');
+        $titulo = $aceptado ? 'Cambio de fecha confirmado' : 'Cambio de fecha rechazado';
+        if ($cambio['rol_propone'] === 'paciente') {
+            self::avisarUsuario((int) $cambio['propuesto_por'], $titulo, $texto);
+        } else {
+            self::avisarRoles(self::ROLES_GESTION, Notificacion::TIPO_CAMBIO, $titulo, $texto);
+        }
+    }
+
+    private static function avisarUsuario(int $idUsuario, string $titulo, string $mensaje): void
+    {
+        try {
+            (new Notificacion())->crear($idUsuario, Notificacion::TIPO_CAMBIO, mb_substr($titulo, 0, 120), mb_substr($mensaje, 0, 255), null);
+        } catch (Throwable $e) {
+            error_log('Notificación de cambio de fecha: ' . $e->getMessage());
+        }
+    }
+
     /** @return string 'enviado' | 'fallido' | 'omitido' */
     private static function enviarCorreo(int $idUsuario, int $idNotificacion): string
     {

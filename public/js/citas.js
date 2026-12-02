@@ -514,7 +514,7 @@ window.Citas = (function () {
         await guardarJSON('citas.reprogramar', {
             id: Number($('rep-id').value), fecha: $('rep-fecha').value, hora: $('rep-hora').value,
         }, {
-            boton: btn, exito: 'Cita reprogramada correctamente.', cerrarModal: 'modal-cita-reprogramar',
+            boton: btn, exito: 'Propuesta enviada. La cita cambiará cuando el paciente la confirme.', cerrarModal: 'modal-cita-reprogramar',
             recargar: ['inicio'], alExito: () => cargar(),
         });
     }

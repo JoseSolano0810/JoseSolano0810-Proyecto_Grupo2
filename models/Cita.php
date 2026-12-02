@@ -133,7 +133,72 @@ class Cita
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
         );
 
+        // Cambios de fecha propuestos por una parte y pendientes de confirmar por la otra
+        $this->db->exec(
+            "CREATE TABLE IF NOT EXISTS cita_cambio_fecha (
+                id_cambio      INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                id_cita        INT UNSIGNED NOT NULL,
+                fecha_nueva    DATE NOT NULL,
+                hora_nueva     TIME NOT NULL,
+                propuesto_por  INT NOT NULL,
+                rol_propone    VARCHAR(20) NOT NULL,
+                estado         ENUM('pendiente','confirmado','rechazado') NOT NULL DEFAULT 'pendiente',
+                resuelto_por   INT NULL,
+                created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                resuelto_at    DATETIME NULL,
+                INDEX idx_cambio_cita (id_cita, estado)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+
         self::$tablasListas = true;
+    }
+
+    /* ── Cambios de fecha con confirmación de ambas partes ───── */
+
+    public function cambioPendiente(int $idCita): ?array
+    {
+        $st = $this->db->prepare("SELECT * FROM cita_cambio_fecha WHERE id_cita = ? AND estado = 'pendiente' ORDER BY id_cambio DESC LIMIT 1");
+        $st->execute([$idCita]);
+        return $st->fetch() ?: null;
+    }
+
+    public function obtenerCambio(int $idCambio): ?array
+    {
+        $st = $this->db->prepare("SELECT * FROM cita_cambio_fecha WHERE id_cambio = ?");
+        $st->execute([$idCambio]);
+        return $st->fetch() ?: null;
+    }
+
+    public function proponerCambio(int $idCita, string $fecha, string $hora, int $idUsuario, string $rol): int
+    {
+        $this->db->prepare(
+            "INSERT INTO cita_cambio_fecha (id_cita, fecha_nueva, hora_nueva, propuesto_por, rol_propone) VALUES (?, ?, ?, ?, ?)"
+        )->execute([$idCita, $fecha, $hora, $idUsuario, $rol]);
+        return (int) $this->db->lastInsertId();
+    }
+
+    /** Solo cierra la propuesta si seguía pendiente (evita doble confirmación) */
+    public function cerrarCambio(int $idCambio, string $estado, int $idUsuario): bool
+    {
+        $st = $this->db->prepare(
+            "UPDATE cita_cambio_fecha SET estado = ?, resuelto_por = ?, resuelto_at = NOW() WHERE id_cambio = ? AND estado = 'pendiente'"
+        );
+        $st->execute([$estado, $idUsuario, $idCambio]);
+        return $st->rowCount() === 1;
+    }
+
+    /** Propuestas pendientes: de un paciente (sus citas) o todas (personal) */
+    public function cambiosPendientes(?int $idPaciente): array
+    {
+        $sql = "SELECT x.*, c.fecha AS fecha_actual, c.hora_inicio AS hora_actual, c.id_paciente, c.tipo_consulta,
+                       p.nombre_completo AS paciente
+                FROM cita_cambio_fecha x
+                JOIN cita c ON c.id_cita = x.id_cita
+                LEFT JOIN usuario p ON p.id_usuario = c.id_paciente
+                WHERE x.estado = 'pendiente'" . ($idPaciente ? " AND c.id_paciente = ?" : "") . " ORDER BY x.created_at DESC";
+        $st = $this->db->prepare($sql);
+        $st->execute($idPaciente ? [$idPaciente] : []);
+        return $st->fetchAll();
     }
 
     /* ── Consultas ──────────────────────────────────────────── */
