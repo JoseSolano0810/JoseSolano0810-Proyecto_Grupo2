@@ -234,15 +234,16 @@ class CitaController
         $id   = (int) ($_GET['id'] ?? 0);
         $cita = $id ? $this->model->obtenerPorId($id) : null;
 
-        if (!$cita || !$this->tieneAcceso($cita)) {
+                if (!$cita || !$this->tieneAcceso($cita)) {
+            if ($cita) {   // PAC-10: existe pero no es suya → queda constancia en la bitácora
+                Bitacora::registrar('ACCESO_DENEGADO', sprintf(
+                    'Intento de abrir el historial de la cita #%d, que pertenece a otra persona (rol %s)',
+                    $id,
+                    $this->rolActivo() ?: 'desconocido'
+                ));
+            }
             $this->responder(['ok' => false, 'error' => 'Cita no encontrada'], 404);
         }
-
-        $this->responder([
-            'ok'   => true,
-            'data' => $this->model->historial($id),
-        ]);
-    }
 
     private function tieneAcceso(array $cita): bool
     {

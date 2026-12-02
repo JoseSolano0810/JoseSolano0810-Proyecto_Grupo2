@@ -30,6 +30,12 @@ class PagoController
      * Devuelve todos los pagos formateados para la vista PHP.
      */
     public function listar(): array
+            // PAC-10: esta lista trae los pagos de TODOS los pacientes. El portal usa resumenPortalPaciente(),
+        // que solo incluye al paciente en sesión, así que aquí un paciente nunca debe recibir datos.
+        if ((AuthService::usuarioActual()['rol'] ?? '') === 'paciente') {
+            Bitacora::registrar('ACCESO_DENEGADO', 'Un paciente intentó consultar la lista general de pagos');
+            return [];
+        }
     {
         try {
             $rows = $this->model->obtenerTodos();
@@ -67,6 +73,14 @@ class PagoController
     public function estadoFinanciero(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+        
+        // PAC-10: el id_paciente llega por la URL; un paciente no puede consultar el de otra persona
+        if ((AuthService::usuarioActual()['rol'] ?? '') === 'paciente') {
+            Bitacora::registrar('ACCESO_DENEGADO', 'Un paciente intentó consultar el estado financiero de un paciente (id_paciente=' . (int) ($_GET['id_paciente'] ?? 0) . ')');
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'mensaje' => 'No cuenta con los permisos necesarios.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
 
         try {
             $idPaciente = (int) ($_GET['id_paciente'] ?? 0);
