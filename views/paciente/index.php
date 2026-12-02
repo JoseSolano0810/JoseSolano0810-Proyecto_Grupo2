@@ -394,9 +394,9 @@
 
                     <i class="bi bi-info-circle"></i>
 
-                    Este portal es de solo lectura.
-                    Para agendar o modificar una cita,
-                    comuníquese con la recepción.
+                    Para agendar una cita nueva, comuníquese con la recepción. 
+                    Si necesita cambiar la fecha de una cita, puede pedirlo aquí abajo; 
+                    la clínica debe confirmarlo.
 
                 </div>
 
@@ -1166,6 +1166,7 @@
     <script src="<?= BASE_URL ?>/public/js/notificaciones.js?v=<?= @filemtime(ROOT_PATH . '/public/js/notificaciones.js') ?>"></script>
 
     <script src="<?= BASE_URL ?>/public/js/paciente.js?v=<?= @filemtime(ROOT_PATH . '/public/js/paciente.js') ?>"></script>
+    <script src="<?= BASE_URL ?>/public/js/cambios_fecha.js?v=<?= @filemtime(ROOT_PATH . '/public/js/cambios_fecha.js') ?>"></script>
 
     <script src="<?= BASE_URL ?>/public/js/asistente.js?v=<?= @filemtime(ROOT_PATH . '/public/js/asistente.js') ?>"></script>
 

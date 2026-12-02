@@ -1489,6 +1489,7 @@
     </script>
     <script src="<?= BASE_URL ?>/public/js/app.js?v=<?= @filemtime(ROOT_PATH . '/public/js/app.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/citas.js?v=<?= @filemtime(ROOT_PATH . '/public/js/citas.js') ?>"></script>
+    <script src="<?= BASE_URL ?>/public/js/cambios_fecha.js?v=<?= @filemtime(ROOT_PATH . '/public/js/cambios_fecha.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/tratamientos.js?v=<?= @filemtime(ROOT_PATH . '/public/js/tratamientos.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/cotizaciones.js?v=<?= @filemtime(ROOT_PATH . '/public/js/cotizaciones.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/pagos.js?v=<?= @filemtime(ROOT_PATH . '/public/js/pagos.js') ?>"></script>

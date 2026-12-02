@@ -1969,6 +1969,7 @@
 
     <script src="<?= BASE_URL ?>/public/js/app.js?v=<?= @filemtime(ROOT_PATH . '/public/js/app.js') ?>"></script>
     <script src="<?= BASE_URL ?>/public/js/citas.js?v=<?= @filemtime(ROOT_PATH . '/public/js/citas.js') ?>"></script>
+    <script src="<?= BASE_URL ?>/public/js/cambios_fecha.js?v=<?= @filemtime(ROOT_PATH . '/public/js/cambios_fecha.js') ?>"></script>
 
     <?php if ($esRecepcionista || $esAsistenteDental): ?>
         <script src="<?= BASE_URL ?>/public/js/inventario.js?v=<?= @filemtime(ROOT_PATH . '/public/js/inventario.js') ?>"></script>
