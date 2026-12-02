@@ -380,7 +380,6 @@ switch ($accion) {
         break;
 
     // ── Tratamientos ──────────────────────────────────────────
-    // ── Tratamientos ──────────────────────────────────────────
     case 'tratamientos.listar':
         (new TratamientoController())->consultar();
         break;
@@ -405,8 +404,9 @@ switch ($accion) {
         (new TratamientoController())->asociar();
         break;
 
-    case 'tratamientos.historial':
-        (new TratamientoController())->historial();
+        // Portal del paciente: solo los tratamientos del paciente autenticado
+    case 'tratamientos.mios':
+        (new TratamientoController())->misTratamientos();
         break;
 
     case 'tratamientos.odontograma':
@@ -454,7 +454,7 @@ function cargarPanel(array $sesion): void
         case 'odontologo':
             $citas        = (new CitaController())->listar();
             $pacientes    = (new PacienteController())->listar();
-            $tratamientos = (new TratamientoController())->listar();
+            $tratamientos = (new TratamientoController())->listarGestion();
             $cotizaciones = (new CotizacionController())->listar();
             $pagos        = (new PagoController())->listar();
             $usuarios_sistema = [];
@@ -491,7 +491,7 @@ function cargarPanel(array $sesion): void
             $citaCtrl         = new CitaController();
             $mis_citas        = $citaCtrl->listarMisCitas();
             $proxima_cita     = $citaCtrl->proximaCita();
-            $mis_tratamientos = (new TratamientoController())->listar();
+            $mis_tratamientos = (new TratamientoController())->listarPortalPaciente();
 
             // PAC-08 esc. 2: tratamiento a abrir al llegar desde una notificación
             $abrir_tratamiento = (int) ($_GET['trat'] ?? 0);

@@ -214,6 +214,14 @@ class PagoController
     public function registrar(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+        
+        // PAC-10 esc. 3: el portal del paciente es de solo lectura
+        if ((AuthService::usuarioActual()['rol'] ?? '') === 'paciente') {
+            Bitacora::registrar('ACCESO_DENEGADO', 'Un paciente intentó registrar un pago desde el portal');
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'No cuenta con los permisos necesarios para registrar pagos.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
 
         try {
             $datos  = $this->bodyJson();
